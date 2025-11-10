@@ -1,0 +1,30 @@
+# === Terraform core files ===
+# Local Terraform state
+*.tfstate
+*.tfstate.*
+
+# Crash logs
+crash.log
+
+# Terraform plan output
+*.tfplan
+
+# Local Terraform directories
+.terraform/
+.terraform.lock.hcl
+
+# Override files (used for local debugging or provider configs)
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# === Sensitive or environment-specific files ===
+# Variable files with secrets or environment overrides
+*.tfvars
+*.tfvars.json
+
+# Local environment variables or shell files
+.env
+.env.*
+
