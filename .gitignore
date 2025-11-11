@@ -28,3 +28,5 @@ override.tf.json
 .env
 .env.*
 
+# Virtual environment
+*venv/
