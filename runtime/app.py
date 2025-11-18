@@ -197,60 +197,36 @@ Broken content:
 
 def lookup_entry_name_via_search(project: str, dataset: str, table: str) -> str:
     """
-    Use Dataplex Catalog Search to resolve the Entry name for a BigQuery table.
+    Resolve the Dataplex Catalog entry name for a BigQuery table via search.
 
-    It searches by fully_qualified_name = "bigquery:project.dataset.table".
-    Returns the entry *name* string that can be used with get_entry/update_entry.
+    Uses fully_qualified_name = "bigquery:project.dataset.table".
+    Returns the entry resource name string.
     """
     client = dataplex_v1.CatalogServiceClient()
-
     fqn = f"bigquery:{project}.{dataset}.{table}"
 
     request = dataplex_v1.SearchEntriesRequest(
-        name=f"projects/{project}/locations/global",   # search endpoint
-        scope=f"projects/{project}",                   # limit to this project
+        name=f"projects/{project}/locations/global",
+        scope=f"projects/{project}",
         query=f'fully_qualified_name="{fqn}"',
         page_size=10,
     )
 
-    response = client.search_entries(request=request)
-    results = list(response)
-
+    results = list(client.search_entries(request=request))
     if not results:
         raise RuntimeError(f"No Dataplex entry found for FQN={fqn}")
 
     res = results[0]
 
-    # Different client versions expose the entry slightly differently.
-    entry_obj = None
-
-    # 1) Try 'dataplex_entry' (most likely)
-    try:
-        entry_obj = res.dataplex_entry
-    except AttributeError:
-        entry_obj = None
-
-    # 2) Fallback: try 'entry'
+    # Different client versions: either `dataplex_entry` or `entry`
+    entry_obj = getattr(res, "dataplex_entry", None) or getattr(res, "entry", None)
     if entry_obj is None:
-        try:
-            entry_obj = res.entry
-        except AttributeError:
-            entry_obj = None
-
-    if entry_obj is None:
-        # Last-resort debug to understand shape of the result
         raise RuntimeError(
             "SearchEntriesResult does not expose 'dataplex_entry' or 'entry'. "
-            f"Got result: {res!r}"
+            f"Got: {res!r}"
         )
 
-    # entry_obj can be a string (resource name) or an Entry proto
-    if isinstance(entry_obj, str):
-        entry_name = entry_obj
-    else:
-        # Entry proto: use its .name field
-        entry_name = entry_obj.name
-
+    entry_name = entry_obj if isinstance(entry_obj, str) else entry_obj.name
     print(f"Search found entry: {entry_name}")
     return entry_name
 
