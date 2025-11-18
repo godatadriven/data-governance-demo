@@ -62,6 +62,13 @@ def _try_parse_json(text: str):
     return json.loads(s)
 
 def classify_with_gemini(schema: List, samples: List[Dict]) -> List[Dict]:
+    """
+    Call Gemini to classify each column.
+    Be tolerant of imperfect model output:
+      - parse JSON (with a couple of retry/fix attempts),
+      - map by column name,
+      - fill defaults for any missing columns.
+    """
     if not PROJECT:
         raise RuntimeError("PROJECT_ID must be set")
 
@@ -93,6 +100,7 @@ Sample rows (first 3):
 {samples_text}
 """
 
+    # Prefer strict JSON schema if available
     try:
         from vertexai.generative_models import ResponseSchema
         response_schema = ResponseSchema(
@@ -124,15 +132,13 @@ Sample rows (first 3):
     resp = model.generate_content(base_prompt, generation_config=gen_cfg)
     text = (getattr(resp, "text", None) or "").strip()
 
-    # up to 3 attempts, with a "fix" prompt if JSON is a bit off
+    parsed = None
+
+    # up to 3 attempts to get *parsable* JSON
     for attempt in range(3):
         try:
             parsed = _try_parse_json(text)
-            if isinstance(parsed, list) and len(parsed) == len(columns):
-                names = [x.get("column") for x in parsed]
-                if set(names) == set(columns):
-                    return parsed
-            raise ValueError("structure mismatch")
+            break
         except Exception:
             if attempt == 2:
                 print("---- RAW MODEL TEXT (final) ----")
@@ -156,6 +162,36 @@ Broken content:
                 ),
             )
             text = (getattr(fix_resp, "text", None) or "").strip()
+
+    # ---- Normalize structure: map by column name, fill defaults ----
+    if isinstance(parsed, dict):
+        # sometimes the model might return an object with a key like "columns"
+        parsed_list = parsed.get("columns") or parsed.get("items") or []
+    else:
+        parsed_list = parsed
+
+    if not isinstance(parsed_list, list):
+        raise ValueError(f"Model output is not a list: {type(parsed_list)}")
+
+    by_col = {}
+    for item in parsed_list:
+        if isinstance(item, dict) and "column" in item:
+            col_name = str(item["column"])
+            by_col[col_name] = item
+
+    normalized: List[Dict] = []
+    for col in columns:
+        src = by_col.get(col, {})
+        normalized.append(
+            {
+                "column": col,
+                "sensitivity": src.get("sensitivity", "internal"),
+                "category": src.get("category", "Other"),
+                "reason": src.get("reason", ""),
+            }
+        )
+
+    return normalized
 
 # ------------ DATAPLEX HELPERS (ASPECTS) ------------
 
