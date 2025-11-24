@@ -30,3 +30,6 @@ override.tf.json
 
 # Virtual environment
 *venv/
+
+#tmp python files
+*.pyc
