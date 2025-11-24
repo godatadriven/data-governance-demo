@@ -230,34 +230,58 @@ def lookup_entry_name_via_search(project: str, dataset: str, table: str) -> str:
     print(f"Search found entry: {entry_name}")
     return entry_name
 
+def clear_all_aspects(entry_name: str):
+    """
+    Remove ALL Dataplex aspects from this entry.
+
+    This is a "hard reset" for a sandbox demo:
+      - All custom aspects (like column-classification) are removed.
+      - Built-in aspects (schema, storage, etc.) will be repopulated
+        by Dataplex discovery over time.
+
+    Use this before re-running the AI classifier if you want a clean slate.
+    """
+    client = dataplex_v1.CatalogServiceClient()
+
+    # We send an Entry with only name + empty aspects
+    entry = dataplex_v1.Entry(
+        name=entry_name,
+        aspects={},  # nothing retained
+    )
+
+    req = dataplex_v1.UpdateEntryRequest(
+        entry=entry,
+        update_mask=field_mask_pb2.FieldMask(paths=["aspects"]),
+        # delete_missing_aspects=True means:
+        #   "any aspects not present in entry.aspects should be removed"
+        delete_missing_aspects=True,
+    )
+
+    client.update_entry(request=req)
+    print("✔ All aspects on this entry have been cleared.")
+
 def attach_aspects_per_column(entry_name: str, classifications: List[Dict]):
     """
     Attach ONE Dataplex Aspect per column using column-level paths.
 
-    Aspect key format:
-      <PROJECT>.<LOCATION>.<ASPECT_TYPE_ID>@Schema.<column_name>
+    Uses Dataplex CatalogService.UpdateEntry with:
+      - aspects = { <aspect_key>: Aspect(...) }
+      - aspect_keys = [<aspect_key>]
+      - update_mask = ["aspects"]
 
-    This relies on the built-in Schema aspect that defines column paths
-    like 'Schema.user_id', 'Schema.first_name', etc.
+    We do this per column, so each request only touches a single aspect and
+    cannot introduce duplicates.
     """
     client = dataplex_v1.CatalogServiceClient()
 
-    # 1) Get current entry (preserve existing aspects like storage/schema/etc.)
-    entry = client.get_entry(name=entry_name)
-
-    aspect_type_ref = f"{PROJECT}.{ASPECT_LOCATION}.{ASPECT_TYPE_ID}"
     aspect_type_name = (
         f"projects/{PROJECT}/locations/{ASPECT_LOCATION}/aspectTypes/{ASPECT_TYPE_ID}"
     )
-
-    aspects = dict(entry.aspects)
-    aspect_keys_to_update: List[str] = []
+    aspect_type_ref = f"{PROJECT}.{ASPECT_LOCATION}.{ASPECT_TYPE_ID}"
 
     for c in classifications:
         col = c["column"]
-
-        # 🔑 IMPORTANT: use Schema.<column_name>, NOT schema.columns.<column_name>
-        path = f"Schema.{col}"
+        path = f"Schema.{col}"  # column-scoped path
         aspect_key = f"{aspect_type_ref}@{path}"
 
         data = struct_pb2.Struct()
@@ -269,27 +293,28 @@ def attach_aspects_per_column(entry_name: str, classifications: List[Dict]):
             }
         )
 
-        aspects[aspect_key] = dataplex_v1.Aspect(
-            aspect_type=aspect_type_name,
-            data=data,
+        # Build a partial Entry with ONLY this aspect
+        entry_partial = dataplex_v1.Entry(
+            name=entry_name,
+            aspects={
+                aspect_key: dataplex_v1.Aspect(
+                    aspect_type=aspect_type_name,
+                    data=data,
+                )
+            },
         )
-        aspect_keys_to_update.append(aspect_key)
 
-    updated_entry = dataplex_v1.Entry(
-        name=entry.name,
-        aspects=aspects,
-    )
+        update_mask = field_mask_pb2.FieldMask(paths=["aspects"])
 
-    update_mask = field_mask_pb2.FieldMask(paths=["aspects"])
-
-    client.update_entry(
-        request=dataplex_v1.UpdateEntryRequest(
-            entry=updated_entry,
+        req = dataplex_v1.UpdateEntryRequest(
+            entry=entry_partial,
             update_mask=update_mask,
-            # only update our own aspect keys → avoids storage aspect IAM problems
-            aspect_keys=aspect_keys_to_update,
+            aspect_keys=[aspect_key],   # we are only touching this one aspect
+            # delete_missing_aspects=False (default) so other aspects stay as-is
         )
-    )
+
+        resp = client.update_entry(request=req)
+        print(f"✔ Updated aspect for column={col} (path={path})")
 
     print(
         "Updated column-level aspects for:",
@@ -313,6 +338,9 @@ if __name__ == "__main__":
     # 3) Resolve Dataplex entry
     entry_name = lookup_entry_name_via_search(PROJECT, DATASET, TABLE)
     print("Dataplex entry:", entry_name)
+
+    # Optional, for reruns in a sandbox:
+    clear_all_aspects(entry_name)
 
     # 4) Attach column-level aspects
     attach_aspects_per_column(entry_name, classes)
