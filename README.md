@@ -1,0 +1,98 @@
+# GCP Data Governance Demo — Dataplex Aspect Types + Gemini
+
+This repository contains a demo showing:
+
+- How to provision Dataplex resources using Terraform
+- How to use Gemini AI tagger to classify columns
+- How to programatically  attach column-level metadata to BigQuery tables using Dataplex Aspect Types
+
+
+## Repository Structure
+
+infra/
+    Terraform for Dataplex lake, zone, asset, Aspect Type, APIs and the example BigQuery resources
+
+runtime/
+    app.py — main workflow: classify → lookup entry → clear existing aspects → attach new aspects
+    util.py — shared BigQuery, Gemini, and Dataplex helpers
+
+requirements.txt — Python dependencies
+
+## Prerequisites
+
+- Python 3.11+
+- Terraform 1.5+
+- Google Cloud project with:
+  - Vertex AI API enabled
+  - Dataplex API enabled
+  - BigQuery API enabled
+
+Required IAM roles:
+
+- roles/dataplex.admin
+- roles/aiplatform.user
+- roles/bigquery.dataViewer
+
+## 1. Deploy Dataplex Infrastructure
+First authentic with
+```
+gcloud auth application-default login
+```
+Run from the infra directory:
+    export TF_VAR_project_id="<your-project-id>"
+    terraform init
+    terraform plan
+    terraform apply
+
+Terraform provisions:
+
+- Dataplex lake + zone
+- BigQuery asset registration
+- Aspect Type: column-classification
+
+Go to the BigQuery console in Google Cloud and create this demo table in the query editor
+```sql
+CREATE OR REPLACE TABLE `<your-project-id>.demo_governance.customer_data` AS
+SELECT
+  GENERATE_UUID() AS user_id,
+  INITCAP(FORMAT('%s', ['alex','sam','taylor','morgan','jamie'][OFFSET(CAST(FLOOR(RAND()*5) AS INT64))])) AS first_name,
+  INITCAP(FORMAT('%s', ['lee','kim','patel','garcia','smith'][OFFSET(CAST(FLOOR(RAND()*5) AS INT64))])) AS last_name,
+  CONCAT('user', CAST(100000+CAST(1000000*RAND() AS INT64) AS STRING), '@example.com') AS email,
+  ['male','female','other'][OFFSET(CAST(FLOOR(RAND()*3) AS INT64))] AS gender,
+  ['NL','DE','FR','ES','BE'][OFFSET(CAST(FLOOR(RAND()*5) AS INT64))] AS country,
+  CAST(FLOOR(RAND()*20) AS INT64) AS total_orders,
+  ROUND(RAND()*5000,2) AS total_spent
+FROM UNNEST(GENERATE_ARRAY(1,1000));
+```
+
+## 2. Set Environment Variables
+
+    export PROJECT_ID="<your-project-id>"
+    export REGION="europe-west4"    # the region you set in infra/variables.tf
+    export BQ_LOCATION="europe-west4"   # the location you set in infra/variables.tf
+    export DATASET_ID="demo_governance"
+    export TABLE_ID="customer_data"
+    export TAG_TEMPLATE_ID="column-classification"
+    export MODEL_ID="gemini-2.5-pro"      # or another Gemini model available in europe-west4
+
+## 3. Install Python Dependencies
+
+Run inside runtime:
+
+    pip install -r requirements.txt
+
+## 4. Run the python script
+
+    python runtime/app.py
+
+The script performs:
+
+1. Fetch schema + samples from BigQuery
+2. Classify each column with Gemini
+3. Find the Dataplex Catalog Entry via Search
+4. Remove all existing aspects
+5. Attach new column-level aspects using the Aspect Type
+
+Results appear in the Dataplex UI → Tags & Aspects for the BigQuery table asset (`customer_data`).
+
+
