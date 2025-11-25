@@ -3,3 +3,5 @@ google-cloud-datacatalog
 google-cloud-aiplatform
 vertexai
 google-cloud-dataplex>=1.0.0
+pytest
+pytest-mock
