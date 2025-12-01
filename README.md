@@ -1,16 +1,16 @@
-# GCP Data Governance Demo — Dataplex Aspect Types + Gemini
+# Google Cloud Data Governance Demo — Dataplex Aspect Types + Gemini
 
 This repository contains a demo showing:
 
-- How to provision Dataplex resources using Terraform
-- How to use Gemini AI tagger to classify columns
-- How to programatically  attach column-level metadata to BigQuery tables using Dataplex Aspect Types
+- How to provision a set of minimal Google Cloud data governance resources using Terraform
+- How to read a table schema and ask Gemini for auto-classification
+- How to attach column-level metadata to BigQuery tables using Dataplex Aspect Types
 
 
 ## Repository Structure
 
 infra/
-    Terraform for Dataplex lake, zone, asset, Aspect Type, APIs and the example BigQuery resources
+    Terraform for APIs, BigQuery dataset, Dataplex lake/zone/asset, Data Catalog taxonomy & aspect types, service account + IAM,
 
 runtime/
     app.py — main workflow: classify → lookup entry → clear existing aspects → attach new aspects
@@ -50,7 +50,7 @@ Terraform provisions:
 - BigQuery asset registration
 - Aspect Type: column-classification
 
-Go to the BigQuery console in Google Cloud and create this demo table in the query editor
+Go to the BigQuery console in Google Cloud and create this synthetic demo table in the query editor
 ```sql
 CREATE OR REPLACE TABLE `<your-project-id>.demo_governance.customer_data` AS
 SELECT
