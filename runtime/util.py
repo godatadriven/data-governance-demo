@@ -8,10 +8,10 @@ from google.cloud import bigquery
 from google.cloud import dataplex_v1
 from google.protobuf import struct_pb2
 from google.protobuf import field_mask_pb2
-
+from google.cloud import datacatalog_v1
 from google import genai
 from google.genai import types as genai_types
-
+from google.protobuf.json_format import MessageToDict
 
 # ------------ BIGQUERY HELPERS ------------
 
@@ -304,3 +304,206 @@ def attach_aspects_per_column(
         "Updated column-level aspects for:",
         ", ".join(c["column"] for c in classifications),
     )
+
+# ---------- Attach policy tags to BigQuery columns ----------
+# ---------- 1. Get column sensitivities from Gemini classification output ----------
+def build_col_to_sensitivity_from_classes(
+    classifications: List[Dict],
+) -> Dict[str, str]:
+    """
+    Build {column_name: sensitivity} from the Gemini classification output.
+    This is used as a fallback instead of reading from Dataplex aspects.
+    """
+    col_to_sensitivity: Dict[str, str] = {}
+    for c in classifications:
+        col = str(c.get("column", "")).strip()
+        if not col:
+            continue
+        sens = str(c.get("sensitivity", "internal")).strip()
+        col_to_sensitivity[col] = sens
+    return col_to_sensitivity
+
+# ---------- 2. Discover policy tags dynamically ----------
+
+def discover_policy_tags_by_display_name(
+    project: str,
+    location: str,
+    taxonomy_display_name: str,
+) -> Dict[str, str]:
+    """
+    Discover all policy tags in the taxonomy with the given display_name,
+    and return a mapping:
+        {tag_display_name_lower: tag_resource_name}
+    """
+    ptm = datacatalog_v1.PolicyTagManagerClient()
+
+    parent = f"projects/{project}/locations/{location}"
+    taxonomies = list(ptm.list_taxonomies(parent=parent))
+
+    taxonomy = next(
+        (t for t in taxonomies if t.display_name == taxonomy_display_name),
+        None,
+    )
+    if taxonomy is None:
+        raise RuntimeError(
+            f"No taxonomy with display_name='{taxonomy_display_name}' "
+            f"found in {parent}."
+        )
+
+    tag_map: Dict[str, str] = {}
+    for tag in ptm.list_policy_tags(parent=taxonomy.name):
+        tag_map[tag.display_name.lower()] = tag.name
+
+    return tag_map
+
+
+# ---------- 3. Apply policy tags to BigQuery columns ----------
+
+def apply_policy_tags_from_aspects(
+    project: str,
+    dataset: str,
+    table: str,
+    col_to_sensitivity: Dict[str, str],
+    sensitivity_to_tagname: Dict[str, str],
+) -> None:
+    """
+    For each column in col_to_sensitivity, set the matching policy tag
+    on the BigQuery column. sensitivity_to_tagname maps sensitivity
+    (case-insensitive) -> policy tag resource name.
+
+    Uses immutable SchemaField pattern: build a new schema and send it via
+    the table's API representation.
+    """
+    bq = bigquery.Client(project=project)
+    table_id = f"{project}.{dataset}.{table}"
+    tbl = bq.get_table(table_id)
+
+    new_schema = []
+    for field in tbl.schema:
+        sensitivity = col_to_sensitivity.get(field.name)
+        policy_tag_name = None
+        if sensitivity:
+            policy_tag_name = sensitivity_to_tagname.get(sensitivity.lower())
+
+        # Build a NEW SchemaField (SchemaField is immutable)
+        new_field = bigquery.SchemaField(
+            name=field.name,
+            field_type=field.field_type,
+            mode=field.mode,
+            description=field.description,
+            fields=field.fields,
+            policy_tags=(
+                bigquery.PolicyTagList(names=[policy_tag_name])
+                if policy_tag_name
+                else None
+            ),
+        )
+
+        new_schema.append(new_field)
+
+    # Update schema via API representation
+    tbl_dict = tbl.to_api_repr()
+    tbl_dict["schema"]["fields"] = [f.to_api_repr() for f in new_schema]
+    updated_tbl = bigquery.Table.from_api_repr(tbl_dict)
+
+    bq.update_table(updated_tbl, ["schema"])
+    print(f"Updated policy tags on {table_id}")
+
+# ---------- 4. One convenience function to call from app.py ----------
+
+def sync_policy_tags_from_classifications(
+    *,
+    project: str,
+    dataset: str,
+    table: str,
+    classifications: List[Dict],
+    entry_name: str | None = None,  # kept only if you want to log/verify
+    taxonomy_display_name: str = "Sensitivity Levels",
+) -> None:
+    """
+    End-to-end:
+      1. Build {column -> sensitivity} from Gemini classifications.
+      2. Discover the taxonomy 'taxonomy_display_name' in Data Catalog.
+      3. Match sensitivity -> policy tag (by display_name, case-insensitive).
+      4. Apply policy tags to BigQuery columns.
+
+    No hardcoded project IDs, taxonomy IDs, or policy-tag IDs.
+    """
+    # 1) Build mapping from Gemini result (instead of reading Dataplex aspects)
+    col_to_sensitivity = build_col_to_sensitivity_from_classes(classifications)
+    if not col_to_sensitivity:
+        print("No sensitivities in classifications; nothing to sync.")
+        return
+
+    # 2) Figure out which location to use for Data Catalog taxonomy
+    #    If we have a Dataplex entry, reuse its location; otherwise fall back
+    #    to a project-level default (e.g. 'eu' / 'us').
+    if entry_name:
+        parts = entry_name.split("/")
+        try:
+            loc_index = parts.index("locations") + 1
+            location = parts[loc_index]
+        except (ValueError, IndexError):
+            # fall back to a multi-region guess if parsing fails
+            location = "eu"
+    else:
+        location = "eu"
+
+    # 3) Discover policy tags and build sensitivity -> tag mapping
+    tag_map = discover_policy_tags_by_display_name(
+        project=project,
+        location=location,
+        taxonomy_display_name=taxonomy_display_name,
+    )
+
+    sensitivity_to_tagname = {
+        sens.lower(): tag_map[sens.lower()]
+        for sens in {s.lower() for s in col_to_sensitivity.values()}
+        if sens.lower() in tag_map
+    }
+
+    if not sensitivity_to_tagname:
+        print("No matching policy tags for sensitivities; nothing to sync.")
+        return
+
+    # 4) Apply to BigQuery
+    apply_policy_tags_from_aspects(
+        project=project,
+        dataset=dataset,
+        table=table,
+        col_to_sensitivity=col_to_sensitivity,
+        sensitivity_to_tagname=sensitivity_to_tagname,
+    )
+
+
+# def debug_print_aspects(entry_name: str):
+#     client = dataplex_v1.CatalogServiceClient()
+#     entry = client.get_entry(
+#         request=dataplex_v1.GetEntryRequest(
+#             name=entry_name,
+#             view=dataplex_v1.EntryView.FULL,
+#         )
+#     )
+
+#     print("---- DEBUG: ASPECTS ON ENTRY ----")
+#     for k, a in entry.aspects.items():
+#         print("KEY:", k)
+#         print("  aspect_type:", getattr(a, "aspect_type", "<no aspect_type>"))
+
+#         data = getattr(a, "data", None)
+#         if data is None:
+#             print("  data: <None>")
+#             continue
+
+#         # a.data is a Struct-like object, but in some cases it's wrapped in a
+#         # MapComposite and isn't a protobuf Message → MessageToDict would crash.
+#         try:
+#             print("  data(MessageToDict):", MessageToDict(data))
+#         except Exception:
+#             # Fallback: best-effort print
+#             try:
+#                 print("  data(dict-ish):", dict(data))
+#             except Exception:
+#                 print("  data(raw):", data)
+#     print("---- END DEBUG ----")
+

@@ -5,7 +5,8 @@ from util import (
     classify_with_gemini,
     lookup_entry_name_via_search,
     attach_aspects_per_column,
-    clear_all_aspects
+    clear_all_aspects,
+    sync_policy_tags_from_classifications
 )
 
 # ------------ CONFIG ------------
@@ -71,3 +72,13 @@ if __name__ == "__main__":
     # 4) Attach column-level aspects
     attach_aspects_per_column(entry_name, classes, project=PROJECT, aspect_location=ASPECT_LOCATION, aspect_type_id=ASPECT_TYPE_ID)
     print("✅ Column-level aspects attached via Dataplex Aspect Types.")
+
+    # 5) Sync Gemini sensitivities → BigQuery policy tags (no hardcoded IDs)
+    sync_policy_tags_from_classifications(
+        project=PROJECT,
+        dataset=DATASET,
+        table=TABLE,
+        classifications=classes,
+        entry_name=entry_name,
+        taxonomy_display_name="Sensitivity Levels",
+    )
