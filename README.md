@@ -4,7 +4,8 @@ This repository contains a demo showing:
 
 - How to provision a set of minimal Google Cloud data governance resources using Terraform
 - How to read a table schema and ask Gemini for auto-classification
-- How to attach column-level metadata to BigQuery tables using Dataplex Aspect Types
+- How to attach the AI-generated column-level metadata to BigQuery tables using Dataplex Aspect Types
+- How to attached the Gemini-classified sensitivity labels to BigQuery policy tags.
 
 
 ## Repository Structure
@@ -92,7 +93,14 @@ The script performs:
 3. Find the Dataplex Catalog Entry via Search
 4. Remove all existing aspects
 5. Attach new column-level aspects using the Aspect Type
+6. Update BigQuery policy tags based on the Gemini-classified sensitivity labels.
 
-Results appear in the Dataplex UI → Tags & Aspects for the BigQuery table asset (`customer_data`).
+
+To view the attached aspect types in the console, go to Dataplex Universal Catalog and search for the table asset (`customer_data`). The aspects type should be visible in the "Tags & Aspects" section under the "Schema" tab.
+![alt text](images/aspects.png)
+
+The policy tags can be viewed in the "Schema" tab of the BigQuery table (`customer_data`).
+![alt text](images/policy_tags.png)
+
 
 
