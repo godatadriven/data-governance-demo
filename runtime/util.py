@@ -359,7 +359,7 @@ def discover_policy_tags_by_display_name(
 
 # ---------- 3. Apply policy tags to BigQuery columns ----------
 
-def apply_policy_tags_from_aspects(
+def apply_policy_tags(
     project: str,
     dataset: str,
     table: str,
@@ -368,8 +368,16 @@ def apply_policy_tags_from_aspects(
 ) -> None:
     """
     For each column in col_to_sensitivity, set the matching policy tag
-    on the BigQuery column. sensitivity_to_tagname maps sensitivity
-    (case-insensitive) -> policy tag resource name.
+    on the BigQuery column.
+
+    - `col_to_sensitivity` maps column_name -> sensitivity (public/internal/restricted)
+    - `sensitivity_to_tagname` maps sensitivity (lowercased) -> policy tag resource name,
+      typically only for non-public levels ("internal", "restricted").
+
+    Behavior:
+      * "restricted"/"internal" -> apply corresponding policy tag (if in sensitivity_to_tagname)
+      * "public"                -> explicitly clear any existing policy tags
+      * anything else           -> leave existing tags untouched
 
     Uses immutable SchemaField pattern: build a new schema and send it via
     the table's API representation.
@@ -381,9 +389,21 @@ def apply_policy_tags_from_aspects(
     new_schema = []
     for field in tbl.schema:
         sensitivity = col_to_sensitivity.get(field.name)
-        policy_tag_name = None
-        if sensitivity:
-            policy_tag_name = sensitivity_to_tagname.get(sensitivity.lower())
+        # default: keep whatever tags are already there
+        new_policy_tags = field.policy_tags
+
+        if sensitivity is not None:
+            sens_lc = sensitivity.lower()
+
+            if sens_lc == "public":
+                # ✅ PUBLIC → no governance → remove any existing policy tags
+                new_policy_tags = None
+            else:
+                # For non-public sensitivities, look up a policy tag if configured
+                tag_name = sensitivity_to_tagname.get(sens_lc)
+                if tag_name:
+                    new_policy_tags = bigquery.PolicyTagList(names=[tag_name])
+                # if no mapping found, we silently leave existing tags as-is
 
         # Build a NEW SchemaField (SchemaField is immutable)
         new_field = bigquery.SchemaField(
@@ -392,13 +412,8 @@ def apply_policy_tags_from_aspects(
             mode=field.mode,
             description=field.description,
             fields=field.fields,
-            policy_tags=(
-                bigquery.PolicyTagList(names=[policy_tag_name])
-                if policy_tag_name
-                else None
-            ),
+            policy_tags=new_policy_tags,
         )
-
         new_schema.append(new_field)
 
     # Update schema via API representation
@@ -467,43 +482,11 @@ def sync_policy_tags_from_classifications(
         return
 
     # 4) Apply to BigQuery
-    apply_policy_tags_from_aspects(
+    apply_policy_tags(
         project=project,
         dataset=dataset,
         table=table,
         col_to_sensitivity=col_to_sensitivity,
         sensitivity_to_tagname=sensitivity_to_tagname,
     )
-
-
-# def debug_print_aspects(entry_name: str):
-#     client = dataplex_v1.CatalogServiceClient()
-#     entry = client.get_entry(
-#         request=dataplex_v1.GetEntryRequest(
-#             name=entry_name,
-#             view=dataplex_v1.EntryView.FULL,
-#         )
-#     )
-
-#     print("---- DEBUG: ASPECTS ON ENTRY ----")
-#     for k, a in entry.aspects.items():
-#         print("KEY:", k)
-#         print("  aspect_type:", getattr(a, "aspect_type", "<no aspect_type>"))
-
-#         data = getattr(a, "data", None)
-#         if data is None:
-#             print("  data: <None>")
-#             continue
-
-#         # a.data is a Struct-like object, but in some cases it's wrapped in a
-#         # MapComposite and isn't a protobuf Message → MessageToDict would crash.
-#         try:
-#             print("  data(MessageToDict):", MessageToDict(data))
-#         except Exception:
-#             # Fallback: best-effort print
-#             try:
-#                 print("  data(dict-ish):", dict(data))
-#             except Exception:
-#                 print("  data(raw):", data)
-#     print("---- END DEBUG ----")
 

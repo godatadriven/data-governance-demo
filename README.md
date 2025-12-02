@@ -4,7 +4,7 @@ This repository contains a demo showing:
 
 - How to provision a set of minimal Google Cloud data governance resources using Terraform
 - How to read a table schema and ask Gemini for auto-classification
-- How to attach the AI-generated column-level metadata to BigQuery tables using Dataplex Aspect Types
+- How to attach the Gemini-classified column-level metadata to BigQuery tables using Dataplex Aspect Types
 - How to attached the Gemini-classified sensitivity labels to BigQuery policy tags.
 
 

@@ -36,3 +36,24 @@ resource "google_project_iam_member" "catalog_editor" {
   role    = "roles/datacatalog.admin"
   member  = "serviceAccount:${google_service_account.gov_bot.email}"
 }
+
+# gov-bot can read the taxonomy
+resource "google_data_catalog_taxonomy_iam_member" "sensitivity_fine_grained_reader_bot" {
+  taxonomy = google_data_catalog_taxonomy.sensitivity.id
+  role     = "roles/datacatalog.categoryFineGrainedReader"
+  member   = "serviceAccount:${google_service_account.gov_bot.email}"
+}
+
+# # Simulate the admin role who can see the full data
+# resource "google_data_catalog_taxonomy_iam_member" "sensitivity_fine_grained_reader_admin" {
+#   taxonomy = google_data_catalog_taxonomy.sensitivity.id
+#   role     = "roles/datacatalog.categoryFineGrainedReader"
+#   member   = var.governance_admin
+# }
+
+# Can query the dataset, but will see MASKED values on tagged columns
+resource "google_bigquery_dataset_iam_member" "analyst_dataset_viewer" {
+  dataset_id = google_bigquery_dataset.demo.dataset_id
+  role       = "roles/bigquery.dataViewer"
+  member     = var.analyst_principal
+}
