@@ -44,14 +44,15 @@ resource "google_data_catalog_taxonomy_iam_member" "sensitivity_fine_grained_rea
   member   = "serviceAccount:${google_service_account.gov_bot.email}"
 }
 
-# # Simulate the admin role who can see the full data
+# # To simulate the admin role who can see the full data
 # resource "google_data_catalog_taxonomy_iam_member" "sensitivity_fine_grained_reader_admin" {
 #   taxonomy = google_data_catalog_taxonomy.sensitivity.id
 #   role     = "roles/datacatalog.categoryFineGrainedReader"
 #   member   = var.governance_admin
 # }
 
-# Can query the dataset, but will see MASKED values on tagged columns
+
+# To simulate the analyst role who can query the dataset, but will see MASKED values on tagged columns
 resource "google_bigquery_dataset_iam_member" "analyst_dataset_viewer" {
   dataset_id = google_bigquery_dataset.demo.dataset_id
   role       = "roles/bigquery.dataViewer"

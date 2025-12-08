@@ -5,19 +5,16 @@ This repository contains a demo showing:
 - How to provision a set of minimal Google Cloud data governance resources using Terraform
 - How to read a table schema and ask Gemini for auto-classification
 - How to attach the Gemini-classified column-level metadata to BigQuery tables using Dataplex Aspect Types
-- How to attached the Gemini-classified sensitivity labels to BigQuery policy tags.
+- How to attached BigQuery policy tags with data masking rules
 
 
 ## Repository Structure
 
-infra/
-    Terraform for APIs, BigQuery dataset, Dataplex lake/zone/asset, Data Catalog taxonomy & aspect types, service account + IAM,
-
-runtime/
-    app.py — main workflow: classify → lookup entry → clear existing aspects → attach new aspects
-    util.py — shared BigQuery, Gemini, and Dataplex helpers
-
-requirements.txt — Python dependencies
+- `infra/`: Terraform for APIs, BigQuery dataset, Dataplex lake/zone/asset, Data Catalog taxonomy & aspect types, service account + IAM
+- `runtime/`:
+  - `app.py` — main workflow: classify → lookup entry → clear existing aspects → attach new aspects
+  - `util.py` — shared BigQuery, Gemini, and Dataplex helpers
+- `requirements.txt` — Python dependencies
 
 ## Prerequisites
 
@@ -40,11 +37,17 @@ First authentic with
 gcloud auth application-default login
 ```
 Run from the infra directory:
+```bash
     export TF_VAR_project_id="<your-project-id>"
+    # If you have only one account,
+    # set only the variable governance_admin or analyst principal,
+    # and comment out the irrelevant permissions in iam.tf
+    export TF_VAR_governance_admin="user:admin@example.com"
+    export TV_VAR_analyst_principal="user:anaylst@example.com"
     terraform init
     terraform plan
     terraform apply
-
+```
 Terraform provisions:
 
 - Dataplex lake + zone
@@ -99,8 +102,9 @@ The script performs:
 To view the attached aspect types in the console, go to Dataplex Universal Catalog and search for the table asset (`customer_data`). The aspects type should be visible in the "Tags & Aspects" section under the "Schema" tab.
 ![alt text](images/aspects.png)
 
-The policy tags can be viewed in the "Schema" tab of the BigQuery table (`customer_data`).
+The policy tags can be viewed in the "Schema" tab of the BigQuery table (`customer_data`). The screenshot shows the view for the `analyst_principal`, who can see restricted and internal columns as masked data.
 ![alt text](images/policy_tags.png)
 
+You can also query the `customer_data` table. If you are in the `governance_admin` role, you can see the real values of all columns. For `analyst_admin` role, you can see the real value of untagged column (e.g. `country`), null values for restricted columns, and masked (with default policy) columns for the internal columns.
 
 
