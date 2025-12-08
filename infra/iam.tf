@@ -57,3 +57,23 @@ resource "google_bigquery_dataset_iam_member" "analyst_dataset_viewer" {
   role       = "roles/bigquery.dataViewer"
   member     = var.analyst_principal
 }
+
+# Give the analyst masked access on the "restricted" policy
+resource "google_bigquery_datapolicy_data_policy_iam_member" "analyst_restricted_masked" {
+  project       = var.project_id
+  location      = var.location
+  data_policy_id = google_bigquery_datapolicy_data_policy.restricted_mask.data_policy_id
+
+  role   = "roles/bigquerydatapolicy.maskedReader"  # check exact name in IAM role list
+  member = var.analyst_principal
+}
+
+# Same for "internal"
+resource "google_bigquery_datapolicy_data_policy_iam_member" "analyst_internal_masked" {
+  project       = var.project_id
+  location      = var.location
+  data_policy_id = google_bigquery_datapolicy_data_policy.internal_mask.data_policy_id
+
+  role   = "roles/bigquerydatapolicy.maskedReader"
+  member = var.analyst_principal
+}

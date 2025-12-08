@@ -57,7 +57,7 @@ resource "google_bigquery_datapolicy_data_policy" "internal_mask" {
 
   data_masking_policy {
     # Other options: ALWAYS_NULL, SHA256, EMAIL_MASK, LAST_FOUR_CHARACTERS, ...
-    predefined_expression = "SHA256"
+    predefined_expression = "DEFAULT_MASKING_VALUE"
   }
 }
 
