@@ -43,7 +43,7 @@ export TF_VAR_project_id="<your-project-id>"
 # set only the variable governance_admin or analyst principal,
 # and comment out the irrelevant permissions in iam.tf
 export TF_VAR_governance_admin="user:admin@example.com"
-export TV_VAR_analyst_principal="user:anaylst@example.com"
+export TF_VAR_analyst_principal="user:anaylst@example.com"
 terraform init
 terraform plan
 terraform apply
