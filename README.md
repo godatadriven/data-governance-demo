@@ -36,7 +36,7 @@ First authentic with
 ```
 gcloud auth application-default login
 ```
-Run from the infra directory:
+Run from the `infra` directory:
 ```bash
 export TF_VAR_project_id="<your-project-id>"
 # If you have only one account,
@@ -83,7 +83,7 @@ export MODEL_ID="gemini-2.5-pro"      # or another Gemini model available in eur
 
 ## 3. Install Python Dependencies
 
-Run inside runtime:
+Run from the `runtime` directory:
 
 ```shell
 pip install -r requirements.txt
