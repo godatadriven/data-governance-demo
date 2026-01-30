@@ -38,15 +38,15 @@ gcloud auth application-default login
 ```
 Run from the infra directory:
 ```bash
-    export TF_VAR_project_id="<your-project-id>"
-    # If you have only one account,
-    # set only the variable governance_admin or analyst principal,
-    # and comment out the irrelevant permissions in iam.tf
-    export TF_VAR_governance_admin="user:admin@example.com"
-    export TV_VAR_analyst_principal="user:anaylst@example.com"
-    terraform init
-    terraform plan
-    terraform apply
+export TF_VAR_project_id="<your-project-id>"
+# If you have only one account,
+# set only the variable governance_admin or analyst principal,
+# and comment out the irrelevant permissions in iam.tf
+export TF_VAR_governance_admin="user:admin@example.com"
+export TV_VAR_analyst_principal="user:anaylst@example.com"
+terraform init
+terraform plan
+terraform apply
 ```
 Terraform provisions:
 
