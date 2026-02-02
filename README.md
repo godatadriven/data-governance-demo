@@ -36,17 +36,17 @@ First authentic with
 ```
 gcloud auth application-default login
 ```
-Run from the infra directory:
+Run from the `infra` directory:
 ```bash
-    export TF_VAR_project_id="<your-project-id>"
-    # If you have only one account,
-    # set only the variable governance_admin or analyst principal,
-    # and comment out the irrelevant permissions in iam.tf
-    export TF_VAR_governance_admin="user:admin@example.com"
-    export TV_VAR_analyst_principal="user:anaylst@example.com"
-    terraform init
-    terraform plan
-    terraform apply
+export TF_VAR_project_id="<your-project-id>"
+# If you have only one account,
+# set only the variable governance_admin or analyst principal,
+# and comment out the irrelevant permissions in iam.tf
+export TF_VAR_governance_admin="user:admin@example.com"
+export TF_VAR_analyst_principal="user:anaylst@example.com"
+terraform init
+terraform plan
+terraform apply
 ```
 Terraform provisions:
 
@@ -71,23 +71,29 @@ FROM UNNEST(GENERATE_ARRAY(1,1000));
 
 ## 2. Set Environment Variables
 
-    export PROJECT_ID="<your-project-id>"
-    export REGION="europe-west4"    # the region you set in infra/variables.tf
-    export BQ_LOCATION="europe-west4"   # the location you set in infra/variables.tf
-    export DATASET_ID="demo_governance"
-    export TABLE_ID="customer_data"
-    export TAG_TEMPLATE_ID="column-classification"
-    export MODEL_ID="gemini-2.5-pro"      # or another Gemini model available in europe-west4
+```shell
+export PROJECT_ID="<your-project-id>"
+export REGION="europe-west4"    # the region you set in infra/variables.tf
+export BQ_LOCATION="europe-west4"   # the location you set in infra/variables.tf
+export DATASET_ID="demo_governance"
+export TABLE_ID="customer_data"
+export TAG_TEMPLATE_ID="column-classification"
+export MODEL_ID="gemini-2.5-pro"      # or another Gemini model available in europe-west4
+```
 
 ## 3. Install Python Dependencies
 
-Run inside runtime:
+Run from the `runtime` directory:
 
-    pip install -r requirements.txt
+```shell
+pip install -r requirements.txt
+```
 
 ## 4. Run the python script
 
-    python runtime/app.py
+```shell
+python runtime/app.py
+```
 
 The script performs:
 
