@@ -70,7 +70,7 @@ def classify_with_gemini(
     if not project:
         raise RuntimeError("PROJECT_ID must be set")
 
-    # Init client for Vertex AI
+    # Init client for Vertex AI 
     client = genai.Client(
         vertexai=True,
         project=project,
