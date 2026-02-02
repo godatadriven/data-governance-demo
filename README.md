@@ -54,6 +54,8 @@ Terraform provisions:
 - BigQuery asset registration
 - Aspect Type: column-classification
 
+Note that it might take a few minutes for the resources to be fully provisioned.
+
 Go to the BigQuery console in Google Cloud and create this synthetic demo table in the query editor
 ```sql
 CREATE OR REPLACE TABLE `<your-project-id>.demo_governance.customer_data` AS
@@ -81,19 +83,16 @@ export TAG_TEMPLATE_ID="column-classification"
 export MODEL_ID="gemini-2.5-pro"      # or another Gemini model available in europe-west4
 ```
 
-## 3. Install Python Dependencies
+## 3. Run Python Script
 
-Run from the `runtime` directory:
+`uv` is used to manage the Python environment and dependencies. Pleaser refer to the [uv documentation](https://docs.astral.sh/uv/getting-started/installation/) for installation instructions.
 
-```shell
-pip install -r requirements.txt
-```
-
-## 4. Run the python script
+Once `uv` is installed, go to the `runtime` directory and run the script:
 
 ```shell
-python runtime/app.py
+uv run app.py
 ```
+The first time you run the command, `uv` will install the dependencies and create a virtual environment.
 
 The script performs:
 

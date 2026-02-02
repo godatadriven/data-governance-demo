@@ -81,6 +81,7 @@ if __name__ == "__main__":
     schema, samples = fetch_schema_and_samples(PROJECT, DATASET, TABLE, bq_location=BQ_LOCATION)
 
     # 2) Classify with Gemini
+    print("Classifying with Gemini...")
     classes = classify_with_gemini(
         schema,
         samples,
@@ -97,9 +98,11 @@ if __name__ == "__main__":
     print("Dataplex entry:", entry_name)
 
     # Optional, for reruns in a sandbox:
+    print("Clearing all aspects...")
     clear_all_aspects(entry_name)
 
     # 4) Attach column-level aspects
+    print("Attaching column-level aspects...")
     attach_aspects_per_column(entry_name, classes, project=PROJECT, aspect_location=ASPECT_LOCATION, aspect_type_id=ASPECT_TYPE_ID)
     print("✅ Column-level aspects attached via Dataplex Aspect Types.")
 

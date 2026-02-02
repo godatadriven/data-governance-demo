@@ -1,8 +1,0 @@
-google-cloud-bigquery
-google-cloud-datacatalog
-google-cloud-aiplatform
-vertexai
-google-cloud-dataplex>=1.0.0
-google-genai
-pytest
-pytest-mock
