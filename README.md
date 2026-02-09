@@ -14,8 +14,8 @@ This repository contains a demo showing:
 - `runtime/`:
   - `app.py` — main workflow: classify → lookup entry → clear existing aspects → attach new aspects
   - `util.py` — shared BigQuery, Gemini, and Dataplex helpers
-- `requirements.txt` — Python dependencies
-
+  - `pyproject.toml` and `uv.lock` — Python environment management
+  
 ## Prerequisites
 
 - Python 3.11+
